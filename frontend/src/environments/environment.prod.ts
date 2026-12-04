@@ -1,4 +1,4 @@
 export const environment = {
   production: true,
-  apiUrl: 'https://smart-ai-parking-finder-api.onrender.com/api',
+  apiUrl: 'https://smart-parking-backend-q2dz.onrender.com/api',
 };
