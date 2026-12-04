@@ -14,6 +14,13 @@ function createApp(deps) {
   app.use(cors({ origin: config.corsOrigin }));
   app.use(express.json({ limit: '100kb' }));
 
+  app.get('/', (req, res) =>
+    res.json({
+      name: 'Smart Parking Finder API',
+      status: 'ok',
+      endpoints: ['/health', '/api/parking-lots/real?lat=&lng=&radius=', '/api/parking-lots', '/api/stats']
+    })
+  );
   app.get('/health', (req, res) => res.json({ status: 'ok' }));
 
   app.use('/api', rateLimit({
