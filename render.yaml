@@ -8,8 +8,10 @@ services:
     plan: free
     envVars:
       - key: NODE_VERSION
-        value: 18
+        value: 20
       - key: CORS_ORIGIN
-        value: https://YOUR-FRONTEND.vercel.app
+        value: https://smart-ai-parking-finder.vercel.app,https://smart-ai-parking-finder-*-abhijeetp15s-projects.vercel.app
       - key: MONGODB_URI
+        sync: false
+      - key: API_KEY
         sync: false
