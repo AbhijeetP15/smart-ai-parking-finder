@@ -1,7 +1,7 @@
 {
   "name": "smart-parking-api",
-  "version": "1.0.0",
-  "description": "Smart Parking Finder REST API with predictive analytics",
+  "version": "2.0.0",
+  "description": "Smart Parking Finder API: OpenStreetMap parking lots with availability estimates and forecasts",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
@@ -10,9 +10,10 @@
   },
   "keywords": [
     "parking",
-    "iot",
+    "openstreetmap",
+    "overpass",
     "prediction",
-    "rest-api"
+    "express"
   ],
   "author": "Abhijeet",
   "license": "Apache-2.0",

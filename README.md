@@ -2,7 +2,12 @@
 
 Find parking near you on a live map. Each lot shows how many spots are free, how full it's likely to be in 30 minutes, and how far away it is, with one tap to get directions.
 
-**Live demo:** https://smart-ai-parking-finder.vercel.app
+| | |
+|---|---|
+| **Live app** | https://smart-ai-parking-finder.vercel.app |
+| **API** | https://smart-parking-backend-q2dz.onrender.com ([health](https://smart-parking-backend-q2dz.onrender.com/health)) |
+
+The backend runs on Render's free plan and sleeps when idle, so the first search after a quiet spell can take up to a minute while it wakes. The app tells you when that's happening.
 
 ## Features
 
@@ -19,12 +24,29 @@ Lot locations, names, capacity and details come from **OpenStreetMap** via the O
 
 The backend also keeps a few **demo lots in MongoDB** with simulated sensor updates over Socket.io. Those lots get predictions from their recorded history: the same weekday and hour, blended with the current count and the recent trend.
 
+## Architecture
+
+```mermaid
+flowchart LR
+  U[Browser<br/>Angular + Leaflet] -->|search a place| N[Nominatim]
+  U -->|tiles| T[OpenStreetMap tiles]
+  U -->|REST /api| B[Express API<br/>Render]
+  U <-->|Socket.io updates| B
+  B -->|parking query, cached| O[Overpass API<br/>mirrors with fallback]
+  B <--> M[(MongoDB Atlas<br/>demo lots + history)]
+  S[Simulator] -->|sensor updates| M
+```
+
+1. The frontend geocodes a search with Nominatim, then asks the API for lots around that point.
+2. The API queries Overpass for `amenity=parking` within the radius. It tries each mirror in turn, caches area results for 10 minutes, and adds an availability estimate and a 30-minute forecast to every lot.
+3. Demo lots live in MongoDB. The simulator updates them every 30 seconds and pushes changes to open browsers over Socket.io.
+
 ## Tech stack
 
 | Part      | Stack |
 |-----------|-------|
 | Frontend  | Angular 22 (standalone components, signals, zoneless), Leaflet, Vitest |
-| Backend   | Node 20+, Express, Mongoose, Socket.io, Jest + Supertest |
+| Backend   | Node 22 (20+ supported), Express, helmet, express-rate-limit, Mongoose, Socket.io, Jest + Supertest |
 | Data      | OpenStreetMap Overpass API, Nominatim geocoding, MongoDB |
 | Hosting   | Vercel (frontend), Render (backend), MongoDB Atlas |
 
@@ -77,6 +99,8 @@ CI runs both test suites and the production build on every pull request.
 
 | Method | Path | Description |
 |--------|------|-------------|
+| GET | `/` | Service name, status and endpoint list |
+| GET | `/health` | Health check (used by Render) |
 | GET | `/api/parking-lots/real?lat=&lng=&radius=` | OpenStreetMap lots around a point (radius in metres, 100–20000) |
 | GET | `/api/parking-lots/real/:id` | One OpenStreetMap lot (`osm-<id>`) |
 | GET | `/api/parking-lots` | Demo lots with predictions |
@@ -98,11 +122,38 @@ Write routes need `x-api-key: <API_KEY>` or `Authorization: Bearer <API_KEY>`. I
 | `CORS_ORIGIN` | `*` | Allowed origins, comma-separated. `*` wildcards are allowed, e.g. `https://app-*-team.vercel.app` |
 | `API_KEY` | unset | Turns on write routes |
 | `SIMULATE` | `true` | Run the demo-lot simulator |
+| `OVERPASS_URL` | built-in mirror list | Overpass endpoint(s) to use instead, comma-separated, tried in order |
+| `APP_URL` | the Vercel URL | Sent in the Overpass User-Agent and Referer. Overpass rejects requests without them |
+
+The frontend has no environment variables. The API URL is set in `frontend/src/environments/environment.ts` (local) and `environment.prod.ts` (production).
 
 ## Deploying
 
-- **Backend on Render:** create it as a Blueprint from this repo (Render reads `render.yaml`). Set `MONGODB_URI` (and `API_KEY` if you want writes) in the Render dashboard. Free instances sleep when idle, so the first request can take about a minute. The UI says so while it waits.
-- **Frontend on Vercel:** set the project's root directory to `frontend`. `frontend/vercel.json` sets the output folder and SPA rewrites. The production API URL is in `frontend/src/environments/environment.prod.ts`.
+The live app uses three free services. Pushing to `main` redeploys both the frontend and the backend.
+
+### MongoDB Atlas
+
+1. Create a free cluster and a database user. Use a password with only letters and numbers, so it doesn't need URL-encoding in the connection string.
+2. Under **Network Access**, allow `0.0.0.0/0`. Render's free plan has no fixed outbound IP.
+3. Copy the connection string and add the database name before the `?`:
+   `mongodb+srv://<user>:<password>@<cluster>.mongodb.net/smart_parking?retryWrites=true&w=majority`
+
+### Backend on Render
+
+The service is defined in [`render.yaml`](render.yaml) as `smart-parking-backend` (Node 22, root `backend`, health check `/health`, auto-deploy on).
+
+1. In Render, choose **New → Blueprint** and pick this repo. Render creates the service from `render.yaml`.
+2. In the service's **Environment** tab, set `MONGODB_URI` to the Atlas string. Set `API_KEY` too if you want the write routes.
+3. If your frontend lives on a different domain, update `CORS_ORIGIN` in `render.yaml`. It already allows the production site and Vercel preview URLs.
+
+If the service shows as suspended or a deploy fails with `bad auth`, check the Atlas user's password and the `MONGODB_URI` value first.
+
+### Frontend on Vercel
+
+1. Import the repo and set the **Root Directory** to `frontend`. [`frontend/vercel.json`](frontend/vercel.json) sets the build output and SPA rewrites.
+2. Point `apiUrl` in `frontend/src/environments/environment.prod.ts` at your Render URL.
+
+Vercel builds a preview for every pull request.
 
 ## License
 
