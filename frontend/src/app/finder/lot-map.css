@@ -1,0 +1,20 @@
+:host {
+  position: relative;
+  display: block;
+  height: 100%;
+  min-height: 320px;
+}
+.map {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--surface-2);
+}
+.search-area {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 500;
+  box-shadow: var(--shadow);
+}

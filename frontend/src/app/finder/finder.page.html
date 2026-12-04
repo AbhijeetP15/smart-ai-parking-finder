@@ -1,0 +1,212 @@
+<header class="topbar">
+  <a routerLink="/" class="brand" aria-label="Smart Parking Finder home">
+    <span class="brand-mark" aria-hidden="true">P</span>
+    <span class="brand-name">Smart Parking Finder</span>
+  </a>
+
+  <form class="search" role="search" (submit)="$event.preventDefault(); searchPlace()">
+    <label class="sr-only" for="place">Search for a place</label>
+    <input
+      id="place"
+      type="search"
+      placeholder="Search a place, address or campus"
+      autocomplete="off"
+      [ngModel]="placeQuery()"
+      (ngModelChange)="placeQuery.set($event)"
+      name="place"
+    />
+    <button type="submit" class="btn btn--primary" [disabled]="searching()">
+      {{ searching() ? 'Searching…' : 'Search' }}
+    </button>
+    @if (places().length) {
+      <ul class="place-results" role="listbox" aria-label="Matching places">
+        @for (p of places(); track p.label) {
+          <li>
+            <button type="button" role="option" (click)="pickPlace(p)">{{ p.label }}</button>
+          </li>
+        }
+      </ul>
+    }
+  </form>
+
+  <button type="button" class="btn" (click)="useMyLocation()" [disabled]="locating()">
+    <span aria-hidden="true">◎</span> {{ locating() ? 'Locating…' : 'Near me' }}
+  </button>
+</header>
+
+<div class="view-toggle" role="tablist" aria-label="View">
+  <button type="button" role="tab" [attr.aria-selected]="view() === 'map'" (click)="view.set('map')">Map</button>
+  <button type="button" role="tab" [attr.aria-selected]="view() === 'list'" (click)="view.set('list')">
+    List ({{ store.summary().count }})
+  </button>
+</div>
+
+<main class="finder" [attr.data-view]="view()">
+  <aside class="sidebar" aria-label="Parking lots">
+    <section class="summary">
+      <p class="eyebrow">Parking near</p>
+      <h1>{{ store.centerLabel() }}</h1>
+      <div class="stats">
+        <div><strong>{{ store.summary().count }}</strong><span>lots</span></div>
+        <div><strong>{{ store.summary().available }}</strong><span>spots free</span></div>
+        <div><strong>{{ store.summary().occupancy }}%</strong><span>full</span></div>
+      </div>
+    </section>
+
+    <section class="filters" aria-label="Filters">
+      <div class="row">
+        <label for="radius">Within</label>
+        <select id="radius" (change)="store.setRadius(+$any($event.target).value)">
+          @for (r of radiusOptions; track r) {
+            <option [value]="r" [selected]="r === store.radiusMi()">{{ r }} mi</option>
+          }
+        </select>
+        <label for="sort">Sort</label>
+        <select id="sort" (change)="setSort($any($event.target).value)">
+          <option value="distance" [selected]="store.sort() === 'distance'">Closest</option>
+          <option value="available" [selected]="store.sort() === 'available'">Most free spots</option>
+        </select>
+      </div>
+      <div class="chips" role="group" aria-label="Availability">
+        @for (f of statusFilters; track f.value) {
+          <button
+            type="button"
+            class="chip"
+            [class.chip--on]="store.statusFilter() === f.value"
+            [attr.aria-pressed]="store.statusFilter() === f.value"
+            (click)="store.statusFilter.set(f.value)"
+          >
+            @if (f.value !== 'all') {
+              <span class="dot status-bg--{{ f.value }}" aria-hidden="true"></span>
+            }
+            {{ f.label }}
+          </button>
+        }
+        <button
+          type="button"
+          class="chip"
+          [class.chip--on]="store.freeOnly()"
+          [attr.aria-pressed]="store.freeOnly()"
+          (click)="store.freeOnly.set(!store.freeOnly())"
+        >
+          Free to park
+        </button>
+      </div>
+      <input
+        type="search"
+        class="filter-input"
+        placeholder="Filter by lot name"
+        aria-label="Filter by lot name"
+        [ngModel]="store.query()"
+        (ngModelChange)="store.query.set($event)"
+        name="query"
+      />
+    </section>
+
+    @if (notice()) {
+      <p class="notice" role="status">{{ notice() }}</p>
+    }
+
+    @if (store.error(); as err) {
+      <div class="alert" role="alert">
+        <p>{{ err }}</p>
+        <button type="button" class="btn" (click)="store.load()">Try again</button>
+      </div>
+    }
+
+    @if (store.loading()) {
+      <div class="loading" role="status" aria-live="polite">
+        <span class="spinner" aria-hidden="true"></span>
+        {{ store.slow() ? 'Waking up the server. This can take up to a minute on the free plan…' : 'Finding parking…' }}
+      </div>
+    }
+
+    <ul class="lot-list">
+      @for (lot of store.visibleLots(); track lot.id) {
+        <li [id]="'lot-' + lot.id">
+          <button
+            type="button"
+            class="lot-card"
+            [class.lot-card--selected]="lot.id === store.selectedId()"
+            (click)="select(lot)"
+          >
+            <span class="lot-head">
+              <span class="lot-name">{{ lot.name }}</span>
+              <span class="lot-free status-text--{{ lot.status }}">{{ lot.availableSpots }} free</span>
+            </span>
+            <app-availability-bar [totalSpots]="lot.totalSpots" [availableSpots]="lot.availableSpots" />
+            <span class="lot-meta">
+              <span>{{ formatDistance(lot.distanceMi) }}</span>
+              <span>{{ lot.totalSpots }} spots{{ lot.capacityKnown === false ? ' (est.)' : '' }}</span>
+              @if (lot.details?.fee === 'no') {
+                <span class="tag">Free</span>
+              } @else if (lot.details?.fee === 'yes') {
+                <span class="tag">Paid</span>
+              }
+              @if (lot.details?.access && lot.details?.access !== 'public') {
+                <span class="tag tag--warn">{{ lot.details?.access }}</span>
+              }
+            </span>
+          </button>
+        </li>
+      } @empty {
+        @if (!store.loading() && !store.error()) {
+          <li class="empty">
+            @if (store.hasActiveFilters()) {
+              No lots match these filters.
+              <button type="button" class="link" (click)="store.clearFilters()">Clear filters</button>
+            } @else {
+              No parking found here. Try a bigger radius or another area.
+            }
+          </li>
+        }
+      }
+    </ul>
+
+    <p class="disclaimer">
+      Lot locations come from OpenStreetMap. Live occupancy isn't published for these lots, so availability and
+      predictions are estimates based on typical demand.
+      @if (store.lastLoaded(); as t) {
+        Updated {{ t | date: 'shortTime' }}.
+      }
+    </p>
+  </aside>
+
+  <section class="map-pane">
+    <app-lot-map
+      [lots]="store.visibleLots()"
+      [selectedId]="store.selectedId()"
+      [center]="store.center()"
+      [radiusMi]="store.radiusMi()"
+      [userLocation]="store.userLocation()"
+      (lotSelected)="onPinSelected($event)"
+      (areaSearch)="onAreaSearch($event)"
+    />
+
+    @if (store.selectedLot(); as lot) {
+      <article class="lot-sheet" aria-label="Selected lot">
+        <button type="button" class="close" aria-label="Close" (click)="store.selectedId.set(null)">×</button>
+        <p class="eyebrow status-text--{{ lot.status }}">{{ statusLabel[lot.status] }}</p>
+        <h2>{{ lot.name }}</h2>
+        <div class="sheet-stats">
+          <div><strong>{{ lot.availableSpots }}</strong><span>free now</span></div>
+          <div>
+            <strong>
+              {{ lot.predictedAvailability }}
+              <span class="trend trend--{{ trend(lot) }}" aria-hidden="true">
+                {{ trend(lot) === 'up' ? '▲' : trend(lot) === 'down' ? '▼' : '■' }}
+              </span>
+            </strong>
+            <span>in 30 min</span>
+          </div>
+          <div><strong>{{ formatDistance(lot.distanceMi) }}</strong><span>away</span></div>
+        </div>
+        <p class="sheet-trend">{{ trendMessage(trend(lot)) }} <span class="muted">({{ lot.confidence }}% confidence)</span></p>
+        <div class="sheet-actions">
+          <a class="btn btn--primary" [href]="directionsUrl(lot)" target="_blank" rel="noopener">Directions</a>
+          <a class="btn" [routerLink]="['/lot', lot.id]">Details</a>
+        </div>
+      </article>
+    }
+  </section>
+</main>
