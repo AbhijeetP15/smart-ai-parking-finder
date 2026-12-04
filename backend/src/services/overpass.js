@@ -1,11 +1,25 @@
 const axios = require('axios');
 const { estimateLot } = require('./estimator');
 
-const OVERPASS_MIRRORS = [
-  'https://overpass-api.de/api/interpreter',
-  'https://overpass.kumi.systems/api/interpreter',
-  'https://overpass.openstreetmap.ru/api/interpreter'
-];
+// Public instances listed on https://wiki.openstreetmap.org/wiki/Overpass_API
+// (overpass.kumi.systems moved to overpass.private.coffee). OVERPASS_URL overrides.
+const OVERPASS_MIRRORS = process.env.OVERPASS_URL
+  ? process.env.OVERPASS_URL.split(',').map(s => s.trim()).filter(Boolean)
+  : [
+      'https://overpass.private.coffee/api/interpreter',
+      'https://overpass-api.de/api/interpreter',
+      'https://maps.vk.com/osm/tools/overpass/api/interpreter'
+    ];
+
+// Overpass instances reject anonymous clients (HTTP 406) since April 2026:
+// identify the app with a User-Agent and Referer.
+const APP_URL = process.env.APP_URL || 'https://smart-ai-parking-finder.vercel.app';
+const REQUEST_HEADERS = {
+  'Content-Type': 'application/x-www-form-urlencoded',
+  Accept: 'application/json',
+  'User-Agent': `SmartParkingFinder/2.0 (+${APP_URL})`,
+  Referer: APP_URL
+};
 
 const MAX_RESULTS = 60;
 
@@ -102,7 +116,7 @@ class TtlCache {
 function createOverpassClient({
   http = axios,
   mirrors = OVERPASS_MIRRORS,
-  attempts = 3,
+  attempts = mirrors.length,
   timeoutMs = 20000,
   sleep = ms => new Promise(r => setTimeout(r, ms))
 } = {}) {
@@ -116,12 +130,16 @@ function createOverpassClient({
       const url = mirrors[i % mirrors.length];
       try {
         const resp = await http.post(url, `data=${encodeURIComponent(query)}`, {
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          headers: REQUEST_HEADERS,
           timeout: timeoutMs
         });
+        if (!resp.data || !Array.isArray(resp.data.elements)) {
+          throw new Error('Unexpected Overpass response');
+        }
         return resp.data;
       } catch (err) {
         lastErr = err;
+        console.warn(`[overpass] ${url} failed: ${err.response?.status || ''} ${err.message}`);
         if (i < attempts - 1) await sleep(500 * 2 ** i);
       }
     }
@@ -165,4 +183,4 @@ function createOverpassClient({
   return { findLots, findLotById };
 }
 
-module.exports = { createOverpassClient, mapElementToLot, mapElements, parseOsmId, buildAreaQuery, TtlCache };
+module.exports = { REQUEST_HEADERS, OVERPASS_MIRRORS, createOverpassClient, mapElementToLot, mapElements, parseOsmId, buildAreaQuery, TtlCache };

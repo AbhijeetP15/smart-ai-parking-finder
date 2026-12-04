@@ -1,6 +1,6 @@
 const { computePrediction } = require('../src/services/predictor');
 const { estimateLot, typicalOccupancy } = require('../src/services/estimator');
-const { createOverpassClient, mapElementToLot, parseOsmId, TtlCache } = require('../src/services/overpass');
+const { OVERPASS_MIRRORS, createOverpassClient, mapElementToLot, parseOsmId, TtlCache } = require('../src/services/overpass');
 
 describe('computePrediction', () => {
   const lot = { totalSpots: 100, availableSpots: 50 };
@@ -95,6 +95,23 @@ describe('createOverpassClient', () => {
     expect(post).toHaveBeenCalledTimes(2);
   });
 
+  it('identifies the app to Overpass (anonymous requests get HTTP 406)', async () => {
+    const post = jest.fn().mockResolvedValue({ data: { elements: [] } });
+    const client = createOverpassClient({ http: { post }, mirrors: ['a'], sleep: async () => {} });
+    await client.findLots({ lat: 1, lng: 2, radius: 1000 });
+    const headers = post.mock.calls[0][2].headers;
+    expect(headers['User-Agent']).toMatch(/^SmartParkingFinder\//);
+    expect(headers.Referer).toMatch(/^https:\/\//);
+  });
+
+  it('treats a non-JSON response as a failure and tries the next mirror', async () => {
+    const post = jest.fn()
+      .mockResolvedValueOnce({ data: '<html>rate limited</html>' })
+      .mockResolvedValue({ data: { elements: [element] } });
+    const client = createOverpassClient({ http: { post }, mirrors: ['a', 'b'], sleep: async () => {} });
+    expect((await client.findLots({ lat: 1, lng: 2, radius: 1000 })).length).toBe(1);
+  });
+
   it('throws after all attempts fail', async () => {
     const post = jest.fn().mockRejectedValue(new Error('down'));
     const client = createOverpassClient({ http: { post }, attempts: 2, sleep: async () => {} });
@@ -106,6 +123,10 @@ describe('createOverpassClient', () => {
     const client = createOverpassClient({ http: { post }, sleep: async () => {} });
     await expect(client.findLotById('osm-9')).rejects.toMatchObject({ status: 404 });
   });
+});
+
+it('does not use retired Overpass mirrors', () => {
+  expect(OVERPASS_MIRRORS.join(' ')).not.toMatch(/kumi\.systems|openstreetmap\.ru/);
 });
 
 describe('TtlCache', () => {
