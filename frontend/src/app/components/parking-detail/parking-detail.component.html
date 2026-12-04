@@ -74,6 +74,9 @@
       <div class="confidence-badge">
         <span>📈 {{ lot.confidence }}% Confidence</span>
       </div>
+      <p class="prediction-text" *ngIf="lot.simulated">
+        Location and capacity come from OpenStreetMap. Live availability isn't published for this lot, so the numbers above are simulated.
+      </p>
     </div>
 
     <!-- Visual Progress Bar -->

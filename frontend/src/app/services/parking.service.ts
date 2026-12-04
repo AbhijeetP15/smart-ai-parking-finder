@@ -26,6 +26,9 @@ export interface ParkingLot {
   predictedAvailability: number;
   confidence: number;
   sensors?: Sensor[];
+  /** true when availability is simulated (OpenStreetMap has no live occupancy) */
+  simulated?: boolean;
+  capacityKnown?: boolean;
 }
 
 export interface PredictionResponse {
@@ -137,6 +140,8 @@ export class ParkingService {
     this.currentRadius = radius;
   }
 
+  static readonly DEFAULT_LOCATION = { lat: 33.4242, lng: -111.9281 }; // ASU Tempe
+
   setLocation(lat: number, lng: number): void {
     this.currentLat = lat;
     this.currentLng = lng;
@@ -147,7 +152,11 @@ export class ParkingService {
   }
 
   getParkingLotById(id: string): Observable<ParkingLot> {
-    return this.http.get<ParkingLot>(`${this.apiUrl}/parking-lots/${id}`).pipe(
+    // OpenStreetMap lots ("osm-<id>") live behind the /real endpoint, not in Mongo
+    const url = id.startsWith('osm-')
+      ? `${this.apiUrl}/parking-lots/real/${encodeURIComponent(id)}`
+      : `${this.apiUrl}/parking-lots/${id}`;
+    return this.http.get<ParkingLot>(url).pipe(
       catchError(error => {
         console.error(`Error fetching parking lot ${id}:`, error);
         throw error;
