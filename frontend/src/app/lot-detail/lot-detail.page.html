@@ -1,0 +1,85 @@
+<div class="page">
+  <a routerLink="/" class="back">← Back to map</a>
+
+  @if (loading() && !view()) {
+    <p class="muted" role="status">Loading lot…</p>
+  }
+
+  @if (error(); as err) {
+    <div class="card">
+      <p>{{ err }}</p>
+      <a routerLink="/" class="btn">Find other parking</a>
+    </div>
+  }
+
+  @if (view(); as lot) {
+    <header class="head">
+      <p class="eyebrow status-text--{{ lot.status }}">{{ statusLabel[lot.status] }}</p>
+      <h1>{{ lot.name }}</h1>
+      <p class="muted">
+        {{ typeLabel(lot.details?.type) }} · {{ formatDistance(lot.distanceMi) }} away
+      </p>
+    </header>
+
+    <div class="layout">
+      <section class="card">
+        <div class="big">
+          <strong>{{ lot.availableSpots }}</strong>
+          <span>of {{ lot.totalSpots }} spots free{{ lot.capacityKnown === false ? ' (capacity estimated)' : '' }}</span>
+        </div>
+        <app-availability-bar [totalSpots]="lot.totalSpots" [availableSpots]="lot.availableSpots" />
+        <p class="muted small">{{ lot.occupancy }}% full · updated {{ lot.lastUpdate | date: 'shortTime' }}</p>
+
+        <h2>Next 30 minutes</h2>
+        <div class="forecast">
+          <span class="trend trend--{{ trend(lot) }}" aria-hidden="true">
+            {{ trend(lot) === 'up' ? '▲' : trend(lot) === 'down' ? '▼' : '■' }}
+          </span>
+          <div>
+            <strong>About {{ lot.predictedAvailability }} free</strong>
+            <p>{{ trendMessage(trend(lot)) }}</p>
+            <p class="muted small">{{ lot.confidence }}% confidence</p>
+          </div>
+        </div>
+
+        <h2>About this lot</h2>
+        <dl class="facts">
+          <dt>Cost</dt>
+          <dd>{{ lot.details?.fee === 'no' ? 'Free' : lot.details?.fee === 'yes' ? 'Paid' : 'Unknown' }}</dd>
+          <dt>Access</dt>
+          <dd>{{ accessLabel(lot.details?.access) }}</dd>
+          @if (lot.details?.operator) {
+            <dt>Operator</dt>
+            <dd>{{ lot.details?.operator }}</dd>
+          }
+          @if (lot.details?.openingHours) {
+            <dt>Hours</dt>
+            <dd>{{ lot.details?.openingHours }}</dd>
+          }
+          @if (lot.details?.wheelchair) {
+            <dt>Accessible spots</dt>
+            <dd>{{ lot.details?.wheelchair }}</dd>
+          }
+        </dl>
+
+        <div class="actions">
+          <a class="btn btn--primary" [href]="directionsUrl(lot)" target="_blank" rel="noopener">Get directions</a>
+          @if (lot.id.startsWith('osm-')) {
+            <a class="btn" [href]="'https://www.openstreetmap.org/' + 'search?query=' + lot.location.lat + ',' + lot.location.lng" target="_blank" rel="noopener">View on OpenStreetMap</a>
+          }
+        </div>
+
+        @if (lot.simulated) {
+          <p class="muted small">
+            Location and details come from OpenStreetMap. Live occupancy isn't published for this lot, so availability
+            is estimated from typical demand for this time of day.
+          </p>
+        }
+      </section>
+
+      <section class="map card">
+        <app-lot-map [lots]="[lot]" [selectedId]="lot.id" [center]="lot.location" [radiusMi]="0.15" [searchable]="false" />
+      </section>
+    </div>
+  }
+</div>
