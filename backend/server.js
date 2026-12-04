@@ -27,10 +27,7 @@ app.get('/health', (req, res) => {
 
 // MongoDB Connection
 const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/smart_parking';
-mongoose.connect(MONGODB_URI, {
-  useNewUrlParser: true,
-  useUnifiedTopology: true
-});
+mongoose.connect(MONGODB_URI);
 
 const db = mongoose.connection;
 db.on('error', console.error.bind(console, 'MongoDB connection error:'));
@@ -255,44 +252,24 @@ function mapOverpassToParkingLots(elements, fallbackLat, fallbackLng) {
       location: { lat: centerLat, lng: centerLng },
       lastUpdate: new Date().toISOString(),
       predictedAvailability: Math.max(0, available + Math.floor(Math.random() * 20 - 10)),
-      confidence: 85 + Math.floor(Math.random() * 10)
+      confidence: 85 + Math.floor(Math.random() * 10),
+      // OSM has no live occupancy feed: availability/prediction are simulated
+      simulated: true,
+      capacityKnown: !!parseInt(el.tags?.capacity)
     };
   });
 }
 
 // Fetch area lots (with cache/mirrors/retries)
 async function fetchOpenStreetMapParking(lat, lng, radius = 5000) {
-  const query = `
-    [out:json][timeout:25];
-    (
-      node["amenity"="parking"](around:${radius},${lat},${lng});
-      way["amenity"="parking"](around:${radius},${lat},${lng});
-    );
-    out center;
-  `;
+  const key = areaKey({ lat, lng, radius });
+  const cached = readAreaCache(key);
+  if (cached) return cached.lots;
 
-  let lastErr;
-  for (const ep of OVERPASS_ENDPOINTS) {
-    try {
-      const resp = await axios.post(
-        ep,
-        `data=${encodeURIComponent(query)}`,
-        {
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          timeout: 8000 // 8s per mirror
-        }
-      );
-      const elements = resp?.data?.elements ?? [];
-      return transformOverpassToLots(elements, lat, lng);
-    } catch (e) {
-      lastErr = e;
-      const status = e?.response?.status;
-      console.warn(`[Overpass] ${ep} failed`, status || '', e.message);
-      // Try next mirror
-    }
-  }
-  // After trying all mirrors, propagate the last error
-  throw lastErr || new Error('All Overpass mirrors failed');
+  const data = await callOverpass(buildOverpassAreaQuery({ lat, lng, radius }), { attempts: 3, timeoutMs: 25000 });
+  const lots = mapOverpassToParkingLots(data?.elements ?? [], lat, lng);
+  saveAreaCache(key, lots);
+  return lots;
 }
 
 // Fetch single lot by OSM ID (uses cache first; otherwise queries by id)
