@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: smart-ai-parking-finder-api
+    name: smart-parking-backend
     runtime: node
     plan: free
     rootDir: backend
