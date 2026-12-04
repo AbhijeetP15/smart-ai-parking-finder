@@ -32,7 +32,7 @@ export class ParkingDashboardComponent implements OnInit, OnDestroy {
   locationEnabled: boolean = false;
   
   // User location for distance calculation
-  userLocation = { lat: 33.4484, lng: -112.0740 }; // Default: Phoenix, AZ
+  userLocation = { ...ParkingService.DEFAULT_LOCATION };
   
   private subscriptions: Subscription[] = [];
   @ViewChild('detailsTop') detailsTop?: ElementRef<HTMLSpanElement>;
@@ -56,9 +56,9 @@ export class ParkingDashboardComponent implements OnInit, OnDestroy {
     if (this.locationEnabled) {
       // Toggle off
       this.locationEnabled = false;
-      this.userLocation = { lat: 33.4484, lng: -112.0740 }; // Reset to default
-      this.calculateDistances();
-      this.applyFilters();
+      this.userLocation = { ...ParkingService.DEFAULT_LOCATION };
+      this.parkingService.setLocation(this.userLocation.lat, this.userLocation.lng);
+      this.loadInitialData();
       return;
     }
 
@@ -77,9 +77,9 @@ export class ParkingDashboardComponent implements OnInit, OnDestroy {
         };
         this.locationEnabled = true;
         this.isGettingLocation = false;
-        console.log('User location obtained:', this.userLocation);
-        this.calculateDistances();
-        this.applyFilters();
+        // Re-search around the user, not just recompute distances
+        this.parkingService.setLocation(this.userLocation.lat, this.userLocation.lng);
+        this.loadInitialData();
       },
       (error) => {
         this.isGettingLocation = false;
