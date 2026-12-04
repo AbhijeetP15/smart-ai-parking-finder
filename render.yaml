@@ -1,16 +1,20 @@
 services:
   - type: web
-    name: smart-parking-backend
-    env: node
-    rootDir: backend
-    buildCommand: npm install
-    startCommand: npm start
+    name: smart-ai-parking-finder-api
+    runtime: node
     plan: free
+    rootDir: backend
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
     envVars:
       - key: NODE_VERSION
-        value: 20
+        value: "22"
       - key: CORS_ORIGIN
         value: https://smart-ai-parking-finder.vercel.app,https://smart-ai-parking-finder-*-abhijeetp15s-projects.vercel.app
+      - key: SIMULATE
+        value: "true"
       - key: MONGODB_URI
         sync: false
       - key: API_KEY

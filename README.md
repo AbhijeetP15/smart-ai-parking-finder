@@ -101,7 +101,7 @@ Write routes need `x-api-key: <API_KEY>` or `Authorization: Bearer <API_KEY>`. I
 
 ## Deploying
 
-- **Backend on Render:** `render.yaml` describes the service. Set `MONGODB_URI` (and `API_KEY` if you want writes) in the Render dashboard. Free instances sleep when idle, so the first request can take about a minute. The UI says so while it waits.
+- **Backend on Render:** create it as a Blueprint from this repo (Render reads `render.yaml`). Set `MONGODB_URI` (and `API_KEY` if you want writes) in the Render dashboard. Free instances sleep when idle, so the first request can take about a minute. The UI says so while it waits.
 - **Frontend on Vercel:** set the project's root directory to `frontend`. `frontend/vercel.json` sets the output folder and SPA rewrites. The production API URL is in `frontend/src/environments/environment.prod.ts`.
 
 ## License
