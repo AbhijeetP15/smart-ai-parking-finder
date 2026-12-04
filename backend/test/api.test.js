@@ -10,6 +10,15 @@ const demoLot = () => ({
   location: { lat: 33.42, lng: -111.93 }
 });
 
+describe('root', () => {
+  it('describes the API instead of 404ing', async () => {
+    const { app } = buildApp();
+    const res = await request(app).get('/');
+    expect(res.status).toBe(200);
+    expect(res.body.name).toBe('Smart Parking Finder API');
+  });
+});
+
 describe('health', () => {
   it('responds ok', async () => {
     const { app } = buildApp();
